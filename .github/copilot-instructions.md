@@ -1,0 +1,106 @@
+# Copilot instructions
+
+## Repository overview
+
+This is a small portfolio repository of four independent AWS serverless demos.
+Each project is an AWS SAM application;
+Lambda handlers are Python targeting AWS Lambda Python 3.11, and infrastructure
+is defined in CloudFormation/SAM YAML. There is no root package manager,
+shared build, or common application code. Work from the relevant project
+directory and keep changes scoped to that project unless the request is
+explicitly repository-wide.
+
+Before changing a project, read its `README.md`, `docs/architecture.md`, and
+`docs/code-style.md`. Its `template.yaml` is the source of truth for deployed
+resources, permissions, environment variables, runtime, and handler entry
+points. Preserve least-privilege IAM, private S3 buckets, input limits, and
+documented retry/error behavior.
+
+## Project map
+
+- `txt2audio/`: S3 upload → EventBridge → `src/synthesize.py` → Polly →
+  `src/store_audio.py` → private S3. Template: `txt2audio/template.yaml`.
+  The two functions pass base64 MP3 through synchronous Lambda invocation;
+  text and payload size are deliberately limited. No project-specific Python
+  requirements file is present.
+- `image-processing-mini/`: S3 upload → EventBridge → SQS/DLQ →
+  `src/processor.py` → JPEG thumbnail in S3 and processing record in DynamoDB.
+  Template: `image-processing-mini/template.yaml`. Pillow is declared in
+  `src/requirements.txt`; build with Docker so its native dependency matches
+  the Lambda Linux runtime.
+- `srvls-tsk-mgr/`: API Gateway HTTP API → `src/task_api.py` → DynamoDB.
+  Template: `srvls-tsk-mgr/template.yaml`; focused standard-library tests are
+  in `tests/test_task_api.py`. This demo currently has no authentication and
+  shares tasks among callers; do not imply it is safe for sensitive/public use.
+- `arps/`: S3 upload → EventBridge → SQS/DLQs → `src/receipt_processor.py` →
+  Textract `AnalyzeExpense` → DynamoDB and SES email. Template:
+  `arps/template.yaml`. Sender and recipient emails are deployment parameters;
+  the sender identity must be verified, and SES sandbox recipients must be
+  verified too.
+- Root `README.md` describes the portfolio. `.gitignore` excludes SAM output,
+  local configuration, credentials, and build artifacts. There is no
+  `CONTRIBUTING.md`, root dependency manifest, or linter configuration.
+
+## Build, test, and validation
+
+Run commands from the indicated project directory; do not assume dependencies
+or commands are installed globally. The local interpreter available during
+validation was Python 3.9.6; deployed handlers target Python 3.11.
+
+- Task manager unit tests (no third-party test runner needed):
+  `cd srvls-tsk-mgr && python3 -m unittest discover -s tests -v`
+- Receipt processor unit tests (no third-party test runner needed):
+  `cd arps && python3 -m unittest discover -s tests -v`
+- Run those `unittest` commands from the repository root as written. Running
+  `python3 -m unittest discover -s tests -v` at the root fails because there
+  is no root `tests/` directory.
+- Python syntax check across all handlers and tests:
+  from the repository root run
+  `python3 -m compileall -q arps/src arps/tests image-processing-mini/src srvls-tsk-mgr/src srvls-tsk-mgr/tests txt2audio/src`
+- For each SAM project, validate and build from its directory:
+  `sam validate --lint` then `sam build`. For `image-processing-mini`, use
+  `sam build --use-container` (Docker required) to package Pillow correctly.
+  There is no separate bootstrap, lint, or local run command documented or
+  configured. Only `srvls-tsk-mgr` and `arps` have automated unit tests.
+- Deployment is an AWS-changing operation, not a local validation step. Only
+  deploy when explicitly requested and AWS credentials/permissions are
+  available: `sam deploy --guided` from that project's directory. Follow its
+  README for project-specific parameters and usage.
+
+Validation performed while adding this guide and the ARPS project: the task
+manager tests passed (2 tests), the ARPS tests passed (6 tests), and the
+repository-wide `compileall` command passed. SAM validation/build/deploy could
+not be run in this environment: `sam`, `aws`, and `docker` are unavailable.
+Install/configure these tools only when the task requires SAM validation or
+deployment; Docker is required for the image processor's container build. Do
+not report unrun SAM commands as passing. No CI test/build pipeline is
+configured: the only GitHub Actions workflow,
+`.github/workflows/merge-dev-into-master.yml`, merges `dev` into `master` and
+does not validate code.
+
+## Change conventions and behavioral constraints
+
+- Keep Python compatible with the project's Python 3.11 Lambda runtime, use
+  four-space indentation, focused helpers, explicit input validation, and
+  surfaced failures. Initialize reusable AWS clients at module scope as the
+  neighboring handlers do.
+- Update the relevant project README or architecture/style docs when behavior,
+  setup, limits, or AWS resource flow changes. Templates and code must agree:
+  handler names, environment variables, IAM actions/resources, event filters,
+  timeouts, and retry settings are coupled.
+- Keep each demo's documented contract intact unless the request changes it.
+  Notable limits: text-to-audio accepts up to 3,000 characters; image processing
+  accepts up to 10 MiB and makes thumbnails up to 256x256; task titles are
+  limited to 200 characters and descriptions to 2,000 characters. Image suffix
+  filters are lowercase. Image and receipt S3/EventBridge/SQS delivery is
+  at-least-once.
+- The AWS SDK (`boto3`) is available in the Lambda runtime and is not listed in
+  the projects' dependency files. Do not add a dependency or install tooling
+  without a need; for image processing, keep Pillow in its existing
+  `src/requirements.txt`.
+- Never commit credentials, private keys, `.env` files, personal
+  `samconfig.toml`, or generated `.aws-sam/` output. Avoid deploying AWS
+  resources or changing shared infrastructure unless the task calls for it.
+- Trust this guide for repository structure and validated local checks; search
+  further only when a requirement needs detail not covered here or these
+  instructions are demonstrably incomplete or incorrect.

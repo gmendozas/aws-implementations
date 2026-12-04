@@ -1,0 +1,195 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Extract receipt data with Textract, store it in DynamoDB, and email a summary.
+
+Parameters:
+  SenderEmail:
+    Type: String
+    Description: Verified SES sender email address in this deployment region.
+  NotificationEmail:
+    Type: String
+    Description: Email address that receives processed receipt summaries.
+  TextractFallbackRegion:
+    Type: String
+    Default: us-east-1
+    Description: Textract region to use when the deployment region has no Textract endpoint.
+
+Resources:
+  ReceiptBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      NotificationConfiguration:
+        EventBridgeConfiguration:
+          EventBridgeEnabled: true
+
+  ReceiptEventDeliveryDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  ReceiptProcessingDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  ReceiptProcessingQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 345600
+      VisibilityTimeout: 720
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ReceiptProcessingDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
+  ReceiptTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions:
+        - AttributeName: receipt_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: receipt_id
+          KeyType: HASH
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+
+  ReceiptSenderIdentity:
+    Type: AWS::SES::EmailIdentity
+    Properties:
+      EmailIdentity: !Ref SenderEmail
+
+  ReceiptUploadRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Invoke receipt processing for supported uploaded files.
+      State: ENABLED
+      EventPattern:
+        source:
+          - aws.s3
+        detail-type:
+          - Object Created
+        detail:
+          bucket:
+            name:
+              - !Ref ReceiptBucket
+          object:
+            key:
+              - suffix: .jpg
+              - suffix: .jpeg
+              - suffix: .png
+              - suffix: .pdf
+              - suffix: .tif
+              - suffix: .tiff
+      Targets:
+        - Arn: !GetAtt ReceiptProcessingQueue.Arn
+          Id: ReceiptProcessingQueue
+          DeadLetterConfig:
+            Arn: !GetAtt ReceiptEventDeliveryDeadLetterQueue.Arn
+          RetryPolicy:
+            MaximumEventAgeInSeconds: 3600
+            MaximumRetryAttempts: 5
+
+  AllowEventBridgeToSendReceiptEvents:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref ReceiptProcessingQueue
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt ReceiptProcessingQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !GetAtt ReceiptUploadRule.Arn
+
+  AllowEventBridgeToSendDeliveryFailures:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref ReceiptEventDeliveryDeadLetterQueue
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt ReceiptEventDeliveryDeadLetterQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !GetAtt ReceiptUploadRule.Arn
+
+  ReceiptProcessorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: receipt_processor.handler
+      Runtime: python3.11
+      Timeout: 120
+      MemorySize: 512
+      Environment:
+        Variables:
+          RECEIPT_TABLE: !Ref ReceiptTable
+          SENDER_EMAIL: !Ref SenderEmail
+          NOTIFICATION_EMAIL: !Ref NotificationEmail
+          TEXTRACT_FALLBACK_REGION: !Ref TextractFallbackRegion
+          MAX_RECEIPT_BYTES: '10485760'
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref ReceiptBucket
+        - SQSPollerPolicy:
+            QueueName: !GetAtt ReceiptProcessingQueue.QueueName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - textract:AnalyzeExpense
+              Resource: '*'
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt ReceiptTable.Arn
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+              Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SenderEmail}
+      Events:
+        ReceiptProcessingQueue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ReceiptProcessingQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+
+Outputs:
+  ReceiptBucketName:
+    Description: Upload supported receipt files to this private bucket.
+    Value: !Ref ReceiptBucket
+  ReceiptTableName:
+    Description: DynamoDB table containing extracted receipt data and notification status.
+    Value: !Ref ReceiptTable
+  ReceiptProcessingDeadLetterQueueUrl:
+    Description: Queue containing receipts that exhausted Lambda processing attempts.
+    Value: !Ref ReceiptProcessingDeadLetterQueue
+  ReceiptEventDeliveryDeadLetterQueueUrl:
+    Description: Queue containing events that could not be delivered to the
+      processing queue.
+    Value: !Ref ReceiptEventDeliveryDeadLetterQueue
