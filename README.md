@@ -12,6 +12,7 @@ deploy it.
 | [txt2audio](./txt2audio/) | Converts short UTF-8 text files uploaded to Amazon S3 into MP3 audio using Amazon Polly, AWS Lambda, and AWS SAM. | [Project README](./txt2audio/README.md) |
 | [event-driven image processor](./image-processing-mini/) | Processes images uploaded to Amazon S3, creates JPEG thumbnails, and records processing details using SQS, Lambda, and DynamoDB. | [Project README](./image-processing-mini/README.md) |
 | [serverless task manager](./srvls-tsk-mgr/) | Manages tasks through an API Gateway HTTP API, AWS Lambda, and DynamoDB. | [Project README](./srvls-tsk-mgr/README.md) |
+| [automated receipt processing system](./arps/) | Extracts receipt data with Amazon Textract, stores it in DynamoDB, and emails a summary with Amazon SES. | [Project README](./arps/README.md) |
 
 More AWS portfolio projects can be added as sibling directories.
 
