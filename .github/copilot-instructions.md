@@ -2,13 +2,13 @@
 
 ## Repository overview
 
-This is a small portfolio repository of four independent AWS serverless demos.
-Each project is an AWS SAM application;
-Lambda handlers are Python targeting AWS Lambda Python 3.11, and infrastructure
-is defined in CloudFormation/SAM YAML. There is no root package manager,
-shared build, or common application code. Work from the relevant project
-directory and keep changes scoped to that project unless the request is
-explicitly repository-wide.
+This is a small portfolio repository of independent AWS demos. Four projects
+are AWS SAM applications with Python 3.11 Lambda handlers;
+`upload-files2s3/` contains independent .NET 10 and Python S3 uploader apps
+with CloudFormation infrastructure. There is no root package manager, shared
+build, or common application code. Work from the relevant project directory
+and keep changes scoped to that project unless the request is explicitly
+repository-wide.
 
 Before changing a project, read its `README.md`, `docs/architecture.md`, and
 `docs/code-style.md`. Its `template.yaml` is the source of truth for deployed
@@ -37,9 +37,16 @@ documented retry/error behavior.
   `arps/template.yaml`. Sender and recipient emails are deployment parameters;
   the sender identity must be verified, and SES sandbox recipients must be
   verified too.
+- `upload-files2s3/dotnet_s3uploader/`: .NET console app uploads a local file
+  to a specified S3 bucket and object key. It uses the shared
+  `upload-files2s3/template.yaml` infrastructure.
+- `upload-files2s3/py_s3uploader/`: Python CLI with the same S3 upload
+  behavior and independently provisioned resources from the shared template.
+  Install dependencies from `requirements.txt`; attach the deployed policy to
+  the AWS identity used by the app.
 - Root `README.md` describes the portfolio. `.gitignore` excludes SAM output,
-  local configuration, credentials, and build artifacts. There is no
-  `CONTRIBUTING.md`, root dependency manifest, or linter configuration.
+  local configuration, credentials, and build artifacts. There is no root
+  dependency manifest or linter configuration.
 
 ## Build, test, and validation
 
@@ -56,16 +63,24 @@ validation was Python 3.9.6; deployed handlers target Python 3.11.
   is no root `tests/` directory.
 - Python syntax check across all handlers and tests:
   from the repository root run
-  `python3 -m compileall -q arps/src arps/tests image-processing-mini/src srvls-tsk-mgr/src srvls-tsk-mgr/tests txt2audio/src`
+  `python3 -m compileall -q arps/src arps/tests image-processing-mini/src srvls-tsk-mgr/src srvls-tsk-mgr/tests txt2audio/src upload-files2s3/py_s3uploader/src upload-files2s3/py_s3uploader/tests`
 - For each SAM project, validate and build from its directory:
   `sam validate --lint` then `sam build`. For `image-processing-mini`, use
   `sam build --use-container` (Docker required) to package Pillow correctly.
-  There is no separate bootstrap, lint, or local run command documented or
-  configured. Only `srvls-tsk-mgr` and `arps` have automated unit tests.
+- For the .NET S3 uploader, run
+  `dotnet build dotnet_s3uploader/S3Uploader/S3Uploader.csproj` from
+  `upload-files2s3/`.
+- For the Python S3 uploader, run
+  `python3 -m unittest discover -s tests -v` from
+  `upload-files2s3/py_s3uploader/`.
+- AWS deployment is not part of local validation. Deploy
+  `upload-files2s3/template.yaml` separately for each uploader with its own
+  stack name. There is no linter configured; only `srvls-tsk-mgr`, `arps`, and
+  the Python S3 uploader have automated unit tests.
 - Deployment is an AWS-changing operation, not a local validation step. Only
   deploy when explicitly requested and AWS credentials/permissions are
-  available: `sam deploy --guided` from that project's directory. Follow its
-  README for project-specific parameters and usage.
+  available. Use `sam deploy --guided` for a SAM project or follow the
+  relevant uploader README for CloudFormation deployment instructions.
 
 Validation performed while adding this guide and the ARPS project: the task
 manager tests passed (2 tests), the ARPS tests passed (6 tests), and the
