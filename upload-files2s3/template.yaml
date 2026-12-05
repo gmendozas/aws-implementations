@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Create a private, encrypted, versioned S3 upload bucket and a
+  scoped upload policy.
+
+Resources:
+  UploadBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+
+  UploadPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Allows uploading objects to the S3 uploader bucket.
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowObjectUploads
+            Effect: Allow
+            Action:
+              - s3:PutObject
+            Resource: !Sub ${UploadBucket.Arn}/*
+
+Outputs:
+  UploadBucketName:
+    Description: Bucket name to pass to an S3 uploader application.
+    Value: !Ref UploadBucket
+  UploadBucketArn:
+    Description: ARN of the private upload bucket.
+    Value: !GetAtt UploadBucket.Arn
+  UploadPolicyArn:
+    Description: Attach this managed policy to the application's AWS identity.
+    Value: !Ref UploadPolicy
