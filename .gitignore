@@ -18,6 +18,8 @@ htmlcov/
 # Build and package artifacts
 build/
 dist/
+bin/
+obj/
 *.egg-info/
 *.zip
 *.mp3
