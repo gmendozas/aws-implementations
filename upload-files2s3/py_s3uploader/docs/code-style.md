@@ -3,6 +3,8 @@
 These conventions apply to the Python uploader and its configuration. The
 shared CloudFormation template is at
 [../../template.yaml](../../template.yaml).
+The repository-root `pyproject.toml` configures Ruff; install the pinned
+development dependency and run `ruff check .` from the repository root.
 
 ## Python
 

@@ -32,3 +32,22 @@ sam deploy --guided
 
 See each project's README for prerequisites, deployment details, usage, and
 limitations.
+
+## Code style checks
+
+Install the pinned Python linter from the repository root:
+
+```sh
+python3 -m pip install -r requirements-dev.txt
+ruff check .
+```
+
+The root `pyproject.toml` configures Ruff for Python 3.11-compatible code and
+excludes generated build output. The root `.editorconfig` defines shared C#
+formatting and analyzer rules. Check each .NET project from the repository root:
+
+```sh
+dotnet format s3tfp/src/S3FileProcessor.csproj --verify-no-changes
+dotnet format s3tfp/tests/S3FileProcessor.Tests/S3FileProcessor.Tests.csproj --verify-no-changes
+dotnet format upload-files2s3/dotnet_s3uploader/S3Uploader/S3Uploader.csproj --verify-no-changes
+```

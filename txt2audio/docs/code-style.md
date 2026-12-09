@@ -1,6 +1,8 @@
 # Code style
 
 These conventions apply to the Python Lambda handlers and SAM template.
+The repository-root `pyproject.toml` configures Ruff; install the pinned
+development dependency and run `ruff check .` from the repository root.
 
 ## Python
 

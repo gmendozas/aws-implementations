@@ -15,6 +15,10 @@ architecture review.
 - For code in a project directory, read that project's `docs/code-style.md`
   and follow its documented conventions. Treat the repository's language
   runtime and dependency guidance as applicable.
+- When reviewing Python or C# code, also check the repository-root
+  `pyproject.toml` or `.editorconfig` rules that apply. Treat configured lint
+  and formatting rules as authoritative. If lint output is provided, avoid
+  repeating its findings; focus on any additional style issues.
 - Review only relevant Python or C# files and their directly related style
   documentation. Do not infer rules from unconfigured linters or formatters.
 - Check for actionable issues involving language syntax and style, naming,

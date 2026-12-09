@@ -49,8 +49,9 @@ documented retry/error behavior.
   `s3tfp/template.yaml`; focused tests are in
   `s3tfp/tests/S3FileProcessor.Tests/`.
 - Root `README.md` describes the portfolio. `.gitignore` excludes SAM output,
-  local configuration, credentials, and build artifacts. There is no root
-  dependency manifest or linter configuration.
+  local configuration, credentials, and build artifacts. The root
+  `requirements-dev.txt` pins Ruff; `pyproject.toml` configures Python linting,
+  and `.editorconfig` configures shared C# style rules.
 
 ## Build, test, and validation
 
@@ -68,6 +69,11 @@ validation was Python 3.9.6; deployed handlers target Python 3.11.
 - Python syntax check across all handlers and tests:
   from the repository root run
   `python3 -m compileall -q arps/src arps/tests image-processing-mini/src srvls-tsk-mgr/src srvls-tsk-mgr/tests txt2audio/src upload-files2s3/py_s3uploader/src upload-files2s3/py_s3uploader/tests`
+- Python lint check from the repository root, after installing
+  `requirements-dev.txt`: `ruff check .`
+- .NET formatting and analyzer checks from the repository root:
+  `dotnet format <project.csproj> --verify-no-changes` for each .NET project
+  (the S3 file processor Lambda and tests, and the .NET S3 uploader).
 - For each SAM project, validate and build from its directory:
   `sam validate --lint` then `sam build`. For `image-processing-mini`, use
   `sam build --use-container` (Docker required) to package Pillow correctly.
@@ -82,8 +88,8 @@ validation was Python 3.9.6; deployed handlers target Python 3.11.
   `s3tfp/`, then `sam validate --lint` and `sam build`.
 - AWS deployment is not part of local validation. Deploy
   `upload-files2s3/template.yaml` separately for each uploader with its own
-  stack name. There is no linter configured; automated tests are available in
-  `srvls-tsk-mgr`, `arps`, the Python S3 uploader, and `s3tfp`.
+  stack name. Automated tests are available in `srvls-tsk-mgr`, `arps`, the
+  Python S3 uploader, and `s3tfp`.
 - Deployment is an AWS-changing operation, not a local validation step. Only
   deploy when explicitly requested and AWS credentials/permissions are
   available. Use `sam deploy --guided` for a SAM project or follow the
