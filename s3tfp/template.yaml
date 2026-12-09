@@ -1,0 +1,124 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Process S3 objects uploaded under incoming/ with a .NET Lambda.
+
+Parameters:
+  BucketName:
+    Type: String
+    MinLength: 3
+    MaxLength: 63
+    AllowedPattern: ^[a-z0-9][a-z0-9.-]*[a-z0-9]$
+    ConstraintDescription: Use a globally unique, lowercase S3 bucket name.
+    Description: Globally unique name for the input and output bucket.
+  ProcessorFunctionName:
+    Type: String
+    Default: s3tfp-file-processor
+    MinLength: 1
+    MaxLength: 64
+    AllowedPattern: ^[a-zA-Z0-9-_]+$
+    Description: Unique function name in this AWS account and Region.
+
+Resources:
+  ProcessorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ProcessorFunctionName}
+      RetentionInDays: 30
+
+  ProcessorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ProcessIncomingObjects
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ReadIncomingObjectVersions
+                Effect: Allow
+                Action:
+                  - s3:GetObjectVersion
+                Resource: !Sub arn:${AWS::Partition}:s3:::${BucketName}/incoming/*
+              - Sid: WriteProcessedResults
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::${BucketName}/processed/*
+              - Sid: WriteFunctionLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${ProcessorFunctionName}:*
+
+  FileProcessorFunction:
+    Type: AWS::Serverless::Function
+    DependsOn:
+      - ProcessorLogGroup
+    Properties:
+      FunctionName: !Ref ProcessorFunctionName
+      CodeUri: src/
+      Handler: S3FileProcessor::S3FileProcessor.Function::Handler
+      Runtime: dotnet10
+      MemorySize: 256
+      Timeout: 30
+      Role: !GetAtt ProcessorRole.Arn
+      Environment:
+        Variables:
+          BUCKET_NAME: !Ref BucketName
+
+  AllowS3ToInvokeFileProcessor:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref FileProcessorFunction
+      Principal: s3.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub arn:${AWS::Partition}:s3:::${BucketName}
+
+  FileBucket:
+    Type: AWS::S3::Bucket
+    DependsOn:
+      - AllowS3ToInvokeFileProcessor
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - Event: s3:ObjectCreated:*
+            Function: !GetAtt FileProcessorFunction.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: incoming/
+
+Outputs:
+  BucketName:
+    Description: Upload source files under incoming/ in this bucket.
+    Value: !Ref FileBucket
+  ProcessorFunctionName:
+    Description: Lambda function handling incoming object-created events.
+    Value: !Ref FileProcessorFunction
+  InputPrefix:
+    Description: S3 key prefix that triggers the Lambda function.
+    Value: incoming/
+  OutputPrefix:
+    Description: S3 key prefix containing JSON processing results.
+    Value: processed/
