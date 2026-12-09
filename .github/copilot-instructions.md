@@ -3,12 +3,12 @@
 ## Repository overview
 
 This is a small portfolio repository of independent AWS demos. Four projects
-are AWS SAM applications with Python 3.11 Lambda handlers;
-`upload-files2s3/` contains independent .NET 10 and Python S3 uploader apps
-with CloudFormation infrastructure. There is no root package manager, shared
-build, or common application code. Work from the relevant project directory
-and keep changes scoped to that project unless the request is explicitly
-repository-wide.
+are AWS SAM applications with Python 3.11 Lambda handlers; `s3tfp/` is a .NET
+10 SAM Lambda project, and `upload-files2s3/` contains independent .NET 10 and
+Python S3 uploader apps with CloudFormation infrastructure. There is no root
+package manager, shared build, or common application code. Work from the
+relevant project directory and keep changes scoped to that project unless the
+request is explicitly repository-wide.
 
 Before changing a project, read its `README.md`, `docs/architecture.md`, and
 `docs/code-style.md`. Its `template.yaml` is the source of truth for deployed
@@ -44,6 +44,10 @@ documented retry/error behavior.
   behavior and independently provisioned resources from the shared template.
   Install dependencies from `requirements.txt`; attach the deployed policy to
   the AWS identity used by the app.
+- `s3tfp/`: .NET 10 Lambda processes S3 object versions under `incoming/` and
+  writes idempotent JSON results under `processed/`. Template:
+  `s3tfp/template.yaml`; focused tests are in
+  `s3tfp/tests/S3FileProcessor.Tests/`.
 - Root `README.md` describes the portfolio. `.gitignore` excludes SAM output,
   local configuration, credentials, and build artifacts. There is no root
   dependency manifest or linter configuration.
@@ -73,23 +77,25 @@ validation was Python 3.9.6; deployed handlers target Python 3.11.
 - For the Python S3 uploader, run
   `python3 -m unittest discover -s tests -v` from
   `upload-files2s3/py_s3uploader/`.
+- For the S3 file processor, run
+  `dotnet test tests/S3FileProcessor.Tests/S3FileProcessor.Tests.csproj` from
+  `s3tfp/`, then `sam validate --lint` and `sam build`.
 - AWS deployment is not part of local validation. Deploy
   `upload-files2s3/template.yaml` separately for each uploader with its own
-  stack name. There is no linter configured; only `srvls-tsk-mgr`, `arps`, and
-  the Python S3 uploader have automated unit tests.
+  stack name. There is no linter configured; automated tests are available in
+  `srvls-tsk-mgr`, `arps`, the Python S3 uploader, and `s3tfp`.
 - Deployment is an AWS-changing operation, not a local validation step. Only
   deploy when explicitly requested and AWS credentials/permissions are
   available. Use `sam deploy --guided` for a SAM project or follow the
   relevant uploader README for CloudFormation deployment instructions.
 
-Validation performed while adding this guide and the ARPS project: the task
-manager tests passed (2 tests), the ARPS tests passed (6 tests), and the
-repository-wide `compileall` command passed. SAM validation/build/deploy could
-not be run in this environment: `sam`, `aws`, and `docker` are unavailable.
-Install/configure these tools only when the task requires SAM validation or
-deployment; Docker is required for the image processor's container build. Do
-not report unrun SAM commands as passing. No CI test/build pipeline is
-configured: the only GitHub Actions workflow,
+Previously recorded validation: the task manager tests passed (2 tests), the
+ARPS tests passed (6 tests), and the repository-wide `compileall` command
+passed. During the S3 file processor change, its .NET tests passed (7 tests),
+`sam validate --lint` passed, and `sam build` succeeded. AWS deployment was not
+performed. Tool availability varies by environment; Docker is required for the
+image processor's container build. Do not report unrun commands as passing.
+No CI test/build pipeline is configured: the only GitHub Actions workflow,
 `.github/workflows/merge-dev-into-master.yml`, merges `dev` into `master` and
 does not validate code.
 

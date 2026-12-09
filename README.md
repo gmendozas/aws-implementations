@@ -14,6 +14,7 @@ deploy it.
 | [serverless task manager](./srvls-tsk-mgr/) | Manages tasks through an API Gateway HTTP API, AWS Lambda, and DynamoDB. | [Project README](./srvls-tsk-mgr/README.md) |
 | [automated receipt processing system](./arps/) | Extracts receipt data with Amazon Textract, stores it in DynamoDB, and emails a summary with Amazon SES. | [Project README](./arps/README.md) |
 | [S3 file uploader](./upload-files2s3/) | Provides .NET and Python console apps that upload local files to private, encrypted, versioned S3 buckets. | [Project README](./upload-files2s3/README.md) |
+| [S3 file processor](./s3tfp/) | Processes versioned S3 uploads under `incoming/` with a .NET Lambda and writes idempotent results under `processed/`. | [Project README](./s3tfp/README.md) |
 
 More AWS portfolio projects can be added as sibling directories.
 
