@@ -8,7 +8,7 @@ s3 = boto3.client("s3")
 
 
 def handler(event, context):
-    source_bucket = event["source_bucket"]
+    _ = event["source_bucket"]
     source_key = event["source_key"]
     encoded_audio = event["audio_base64"]
 

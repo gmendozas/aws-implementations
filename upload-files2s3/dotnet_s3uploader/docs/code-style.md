@@ -2,6 +2,10 @@
 
 These conventions apply to the C# uploader and its configuration. The shared
 CloudFormation template is at [../../template.yaml](../../template.yaml).
+The repository-root `.editorconfig` defines shared C# formatting and analyzer
+rules. Run
+`dotnet format dotnet_s3uploader/S3Uploader/S3Uploader.csproj --verify-no-changes`
+from `upload-files2s3/`.
 
 ## C#
 
