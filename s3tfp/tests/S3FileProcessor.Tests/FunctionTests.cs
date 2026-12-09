@@ -4,8 +4,11 @@ using Amazon.Lambda.Core;
 using Amazon.Lambda.S3Events;
 using Amazon.S3;
 using Amazon.S3.Model;
+
 using Moq;
+
 using S3FileProcessor.Services;
+
 using Xunit;
 
 namespace S3FileProcessor.Tests;

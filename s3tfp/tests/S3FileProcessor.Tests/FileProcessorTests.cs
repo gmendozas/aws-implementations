@@ -3,9 +3,12 @@ using System.Text.Json;
 
 using Amazon.S3;
 using Amazon.S3.Model;
+
 using Moq;
+
 using S3FileProcessor.Models;
 using S3FileProcessor.Services;
+
 using Xunit;
 
 namespace S3FileProcessor.Tests;

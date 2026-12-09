@@ -1,6 +1,10 @@
 # Code style
 
 These conventions apply to the .NET Lambda and its SAM template.
+The repository-root `.editorconfig` defines shared C# formatting and analyzer
+rules. Run `dotnet format src/S3FileProcessor.csproj --verify-no-changes` and
+`dotnet format tests/S3FileProcessor.Tests/S3FileProcessor.Tests.csproj --verify-no-changes`
+from `s3tfp/`.
 
 ## C#
 
